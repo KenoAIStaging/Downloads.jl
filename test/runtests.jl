@@ -22,6 +22,21 @@ include("setup.jl")
         @test isfile(path)
         @test value == read(path, String)
         rm(path)
+
+        # Test that file outputs can use an explicit access mode.
+        @testset "FileSpec output" begin
+            mode = 0o600
+            expected = Sys.iswindows() ? 0o666 : mode
+
+            path = tempname()
+            @test download(url, FileSpec(path; mode)) == path
+            @test isfile(path)
+            @test filemode(path) & 0o777 == expected
+            rm(path)
+
+            @test_throws ArgumentError download(url, FileSpec(tempname(); mode=0o1000))
+        end
+
         # with headers
         path = download(url; headers)
         @test isfile(path)
@@ -30,14 +45,14 @@ include("setup.jl")
         # test with two arguments
         arg_writers() do path, output
             @arg_test output begin
-                @test output == download(url, output)
+                @test expected_arg(output) == download(url, output)
             end
             @test isfile(path)
             @test value == read(path, String)
             rm(path)
             # with headers
             @arg_test output begin
-                @test output == download(url, output; headers)
+                @test expected_arg(output) == download(url, output; headers)
             end
             @test isfile(path)
             @test value == read(path, String)

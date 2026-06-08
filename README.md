@@ -37,7 +37,7 @@ download(url, [ output = tempname() ];
 ) -> output
 ```
 - `url        :: AbstractString`
-- `output     :: Union{AbstractString, AbstractCmd, IO}`
+- `output     :: Union{AbstractString, AbstractCmd, IO, FileSpec}`
 - `method     :: AbstractString`
 - `headers    :: Union{AbstractVector, AbstractDict}`
 - `timeout    :: Real`
@@ -50,6 +50,8 @@ Download a file from the given url, saving it to `output` or if not specified, a
 temporary path. The `output` can also be an `IO` handle, in which case the body
 of the response is streamed to that handle and the handle is returned. If
 `output` is a command, the command is run and output is sent to it on stdin.
+If `output` is a `FileSpec`, it is used to open a file path with additional
+options.
 
 If the `downloader` keyword argument is provided, it must be a `Downloader`
 object. Resources and connections will be shared between downloads performed by
@@ -102,7 +104,7 @@ request(url;
 ```
 - `url        :: AbstractString`
 - `input      :: Union{AbstractString, AbstractCmd, IO}`
-- `output     :: Union{AbstractString, AbstractCmd, IO}`
+- `output     :: Union{AbstractString, AbstractCmd, IO, FileSpec}`
 - `method     :: AbstractString`
 - `headers    :: Union{AbstractVector, AbstractDict}`
 - `timeout    :: Real`

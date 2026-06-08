@@ -8,6 +8,8 @@ using Base.Experimental: @sync
 
 include("json.jl")
 
+expected_arg(arg) = arg isa FileSpec ? arg.path : arg
+
 if isdefined(Test, :detect_closure_boxes)
     @test isempty(Test.detect_closure_boxes(Downloads))
 end
