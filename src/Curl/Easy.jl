@@ -1,5 +1,6 @@
 mutable struct Easy
     handle   :: Ptr{Cvoid}
+    url      :: String # as passed to set_url
     input    :: Union{Vector{UInt8},Nothing}
     ready    :: Threads.Event
     seeker   :: Union{Function,Nothing}
@@ -29,6 +30,7 @@ function Easy()
     curl_init()
     easy = Easy(
         curl_easy_init(),
+        "",
         EMPTY_BYTE_VECTOR,
         Threads.Event(),
         nothing,
@@ -135,6 +137,7 @@ function set_url(easy::Easy, url::Union{String, SubString{String}})
     # TODO: ideally, Clang would generate Cstring signatures
     Base.unsafe_convert(Cstring, url) # error checking
     setopt(easy, CURLOPT_URL, url)
+    easy.url = url
     set_ssl_verify(easy, verify_host(url, "ssl"))
     set_ssh_verify(easy, verify_host(url, "ssh"))
 end
@@ -310,9 +313,12 @@ function info_type(type::curl_infotype)
 end
 
 function get_effective_url(easy::Easy)
-    url_ref = Ref{Ptr{Cchar}}()
-    @check curl_easy_getinfo(easy.handle, CURLINFO_EFFECTIVE_URL, url_ref)
-    return unsafe_string(url_ref[])
+    # libcurl 8.23 and later return an error for a URL that they can't parse, also if it
+    # only lacks a scheme and the request ended before libcurl added one; 8.24 and later
+    # then set the pointer to NULL. The request has failed anyway, so don't log this.
+    url_ref = Ref{Ptr{Cchar}}(C_NULL)
+    curl_easy_getinfo(easy.handle, CURLINFO_EFFECTIVE_URL, url_ref)
+    return url_ref[] == C_NULL ? easy.url : unsafe_string(url_ref[])
 end
 
 function get_response_status(easy::Easy)

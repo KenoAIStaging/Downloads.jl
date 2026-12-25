@@ -579,6 +579,25 @@ end
         @test startswith(err.message, "Protocol \"xyz\" not supported")
         @test err.response.proto === nothing
 
+        # libcurl 8.23 and later have no effective URL for one that they can't parse
+        logger = Test.TestLogger()
+        Base.CoreLogging.with_logger(logger) do
+            for url in ("http://domain.invalid/a b", "http://domain.invalid:99999", "http://", "")
+                err = @exception download(url)
+                @test err isa RequestError
+                @test err.code == Curl.CURLE_URL_MALFORMAT
+                @test err.url == err.response.url == url
+                @test err.response.proto === nothing
+            end
+            # nor for one without a scheme before the transfer starts
+            easy = Curl.Easy()
+            Curl.set_url(easy, "domain.invalid")
+            @test Curl.get_effective_url(easy) == "domain.invalid"
+            Curl.done!(easy)
+            yield() # failed libcurl calls are logged by other tasks
+        end
+        @test isempty(logger.logs)
+
         err = @exception download("https://domain.invalid")
         @test err isa RequestError
         @test err.code != 0
