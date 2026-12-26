@@ -127,13 +127,17 @@ function set_defaults(easy::Easy)
     setopt(easy, CURLOPT_KEYPASSWD, key_pass)
 end
 
-function set_ca_roots_path(easy::Easy, path::AbstractString)
+# libcurl reads a string up to its NUL terminator, which a `SubString` doesn't have, so
+# the functions below only pass on a `String` and convert all other string types to one.
+
+function set_ca_roots_path(easy::Easy, path::String)
     Base.unsafe_convert(Cstring, path) # error checking
     opt = isdir(path) ? CURLOPT_CAPATH : CURLOPT_CAINFO
     setopt(easy, opt, path)
 end
+set_ca_roots_path(easy::Easy, path::AbstractString) = set_ca_roots_path(easy, String(path))
 
-function set_url(easy::Easy, url::Union{String, SubString{String}})
+function set_url(easy::Easy, url::String)
     # TODO: ideally, Clang would generate Cstring signatures
     Base.unsafe_convert(Cstring, url) # error checking
     setopt(easy, CURLOPT_URL, url)
@@ -156,7 +160,7 @@ function set_ssh_verify(easy::Easy, verify::Bool)
     end
 end
 
-function set_method(easy::Easy, method::Union{String, SubString{String}})
+function set_method(easy::Easy, method::String)
     # TODO: ideally, Clang would generate Cstring signatures
     Base.unsafe_convert(Cstring, method) # error checking
     setopt(easy, CURLOPT_CUSTOMREQUEST, method)
@@ -204,14 +208,14 @@ function set_timeout(easy::Easy, timeout::Real)
     setopt(easy, CURLOPT_TIMEOUT_MS, timeout_ms)
 end
 
-function add_header(easy::Easy, hdr::Union{String, SubString{String}})
+function add_header(easy::Easy, hdr::String)
     # TODO: ideally, Clang would generate Cstring signatures
     Base.unsafe_convert(Cstring, hdr) # error checking
     easy.req_hdrs = curl_slist_append(easy.req_hdrs, hdr)
     setopt(easy, CURLOPT_HTTPHEADER, easy.req_hdrs)
 end
 
-add_header(easy::Easy, hdr::AbstractString) = add_header(easy, string(hdr)::String)
+add_header(easy::Easy, hdr::AbstractString) = add_header(easy, String(hdr))
 add_header(easy::Easy, key::AbstractString, val::AbstractString) =
     add_header(easy, isempty(val) ? "$key;" : "$key: $val")
 add_header(easy::Easy, key::AbstractString, val::Nothing) =

@@ -34,7 +34,7 @@ function url_unescape(str::Union{String, SubString{String}})
 end
 
 function url_filename(url::AbstractString)
-    m = match(r"^[a-z][a-z+._-]*://[^#?]*/([^/#?]+)(?:[#?]|$)"i, url)
+    m = match(r"^[a-z][a-z+._-]*://[^#?]*/([^/#?]+)(?:[#?]|$)"i, String(url))
     if m !== nothing
         name = url_unescape(m[1])
         is_safe_filename(name) && return name

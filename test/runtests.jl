@@ -735,6 +735,33 @@ end
             @test headers["foobar"] == "VaLuE"
         end
 
+        @testset "string types" begin
+            # libcurl must not get what follows a SubString in its parent
+            substring(str) = SubString(str * "xyz", 1, ncodeunits(str))
+            with_body_server(UInt8[]) do base
+                url = "$base/name.txt"
+                for str in (String, substring, GenericString)
+                    head = ""
+                    debug(type, message) = type == "HEADER OUT" && (head *= message)
+                    resp = request(str(url); method = str("DELETE"), debug,
+                        headers = [str("Foo") => str("123")],
+                        easy_hook = easy -> begin
+                            Curl.add_header(easy, str("Bar: 456"))
+                            Curl.set_ca_roots_path(easy, str("ca-roots.pem"))
+                        end)
+                    @test resp.url == url
+                    @test resp.status == 200
+                    lines = split(head, "\r\n")
+                    @test lines[1] == "DELETE /name.txt HTTP/1.1"
+                    @test "Foo: 123" in lines
+                    @test "Bar: 456" in lines
+                    @test basename(download(str(url))) == "name.txt"
+                    @test_throws ArgumentError request(str("$url\0"))
+                    @test_throws ArgumentError request(url; method = str("GET\0"))
+                end
+            end
+        end
+
         @testset "url for redirect" begin
             url = "$server/get"
             redirect = "$server/redirect-to?url=$(url_escape(url))"
